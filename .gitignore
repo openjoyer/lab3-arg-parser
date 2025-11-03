@@ -39,3 +39,9 @@
 
 # debug information files
 *.dwo
+
+/build
+/tests/build
+/lib/build
+/bin/build
+.DS_Store
