@@ -67,6 +67,12 @@ void DeleteArg(Argument* arg) {
     if (arg->positional_name) delete[] arg->positional_name;
     if (arg->help_message) delete[] arg->help_message;
     if (arg->values) {
+        if (arg->type == kString) {
+        char** strings = static_cast<char**>(arg->values);
+        for (size_t i = 0; i < arg->values_count; ++i) {
+            delete[] strings[i];
+        }
+    }
         delete[] static_cast<unsigned char*>(arg->values);
     }
     
@@ -285,7 +291,8 @@ bool Parse(ArgumentParser& parser, int argc, const char** argv) {
                 if(current_arg->validate_str && !current_arg->validate_str(value)) {
                     return false;
                 }
-                AppendValue(current_arg, &value);
+                char* copy = StrDup(value);
+                AppendValue(current_arg, &copy);
                 if(!current_arg->was_first_set) {
                     std::strcpy(static_cast<char*>(current_arg->value_ptr), value);
                     current_arg->was_first_set = true;
@@ -345,7 +352,8 @@ bool Parse(ArgumentParser& parser, int argc, const char** argv) {
                 if(current_arg->validate_str && !current_arg->validate_str(value)) {
                     return false;
                 }
-                AppendValue(current_arg, &value);
+                char* copy = StrDup(value);
+                AppendValue(current_arg, &copy);
                 if(!current_arg->was_first_set) {
                     std::strcpy(static_cast<char*>(current_arg->value_ptr), value);
                     current_arg->was_first_set = true;
@@ -394,7 +402,8 @@ bool Parse(ArgumentParser& parser, int argc, const char** argv) {
                 std::strcpy(static_cast<char*>(current_arg->value_ptr), token);
                 current_arg->was_first_set = true;
             }
-            AppendValue(current_arg, &token);
+            char* copy = StrDup(token);
+            AppendValue(current_arg, &copy);
         }
         if (current_arg->nargs != kNargsZeroOrMore && current_arg->nargs != kNargsOneOrMore) {
             current_arg->was_set = true;
