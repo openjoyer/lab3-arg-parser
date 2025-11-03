@@ -7,7 +7,7 @@
 
 namespace nargparse {
 
-static char* StrDup(const char* src) {
+char* StrDup(const char* src) {
     if (!src) return nullptr;
     size_t len = std::strlen(src);
     char* s = new char[len + 1];
@@ -15,12 +15,12 @@ static char* StrDup(const char* src) {
     return s;
 }
 
-static bool Equals(const char* a, const char* b) {
+bool Equals(const char* a, const char* b) {
     if(!a || !b) return false;
     return std::strcmp(a, b) == 0;
 }
 
-static Argument* FindFlag(ArgumentParser& parser, const char* name) {
+Argument* FindFlag(ArgumentParser& parser, const char* name) {
     Argument* curr = parser.head;
     while(curr != nullptr) {
         if ((curr->is_flag &&
@@ -33,7 +33,7 @@ static Argument* FindFlag(ArgumentParser& parser, const char* name) {
     return nullptr;
 }
 
-static Argument* FindArgument(ArgumentParser& parser, const char* name) {
+Argument* FindArgument(ArgumentParser& parser, const char* name) {
     Argument* curr = parser.head;
     while(curr != nullptr) {
         if((curr->positional_name && Equals(curr->positional_name, name)) ||
@@ -46,7 +46,7 @@ static Argument* FindArgument(ArgumentParser& parser, const char* name) {
     return nullptr;
 }
 
-static Argument* FindPositionalArgument(ArgumentParser& parser) {
+Argument* FindPositionalArgument(ArgumentParser& parser) {
     Argument* curr = parser.head;
     while(curr != nullptr) {
         if(!curr->long_name && !curr->short_name && 
@@ -65,8 +65,7 @@ void DeleteArg(Argument* arg) {
     if (arg->short_name) delete[] arg->short_name;
     if (arg->long_name) delete[] arg->long_name;
     if (arg->positional_name) delete[] arg->positional_name;
-    if (arg->description) delete[] arg->description;
-    if (arg->error_message) delete[] arg->error_message;
+    if (arg->help_message) delete[] arg->help_message;
     if (arg->values) {
         delete[] static_cast<unsigned char*>(arg->values);
     }
@@ -97,18 +96,27 @@ void FreeParser(ArgumentParser& parser) {
 Argument* CreateArgument() {
     Argument* arg = new Argument;
     arg->next = nullptr;
+
     arg->short_name = nullptr;
     arg->long_name = nullptr;
     arg->positional_name = nullptr;
-    arg->description = nullptr;
+    arg->help_message = nullptr;
+
     arg->value_ptr = nullptr;
+    arg->type = kString;
     arg->nargs = kNargsRequired;
     arg->is_flag = false;
-    arg->error_message = nullptr;
+    arg->was_set = false;
+    arg->default_value = false;
+    arg->was_first_set = false;
+
+    arg->validate_int = nullptr;
+    arg->validate_float = nullptr;
+    arg->validate_str = nullptr;
 
     arg->values = nullptr;
-    arg->element_size = 0;
     arg->values_count = 0;
+    arg->element_size = 0;
     arg->values_capacity = 0;
 
     return arg;
@@ -128,11 +136,11 @@ void AppendArgument(ArgumentParser& parser, Argument* arg) {
 }
 
 void AddFlag(ArgumentParser& parser, const char* short_name, const char* long_name,
-             bool* dest, const char* description, bool default_value) {
+             bool* dest, const char* help_message, bool default_value) {
     Argument* a = CreateArgument();
     a->short_name = StrDup(short_name);
     a->long_name = StrDup(long_name);
-    a->description = StrDup(description);
+    a->help_message = StrDup(help_message);
     a->value_ptr = dest;
     a->type = kFlag;
     a->is_flag = true;
@@ -149,7 +157,7 @@ void AddHelp(ArgumentParser& parser) {
     AddFlag(parser, "-h", "--help", &dummy, "Show help");
 }
 
-static void EnsureValueCapacity(Argument* arg) {
+void EnsureValueCapacity(Argument* arg) {
     if (!arg->values) {
         arg->values_capacity = kInitialCapacity;
         arg->values = new unsigned char[arg->element_size * arg->values_capacity];
@@ -167,7 +175,7 @@ static void EnsureValueCapacity(Argument* arg) {
         arg->values_capacity = new_capacity;
     }
 }
-static void AppendValue(Argument* arg, const void* v) {
+void AppendValue(Argument* arg, const void* v) {
     if (!arg->values && arg->values_capacity == 0) {
         arg->values_capacity = kInitialCapacity;
         arg->values = new unsigned char[arg->element_size * arg->values_capacity];
@@ -412,7 +420,7 @@ void PrintHelp(ArgumentParser& parser) {
     while(curr != nullptr) {
         printf("  %s %s\t%s\n", curr->short_name ? curr->short_name : "",
                                 curr->long_name ? curr->long_name : "",
-                                curr->description ? curr->description : "");
+                                curr->help_message ? curr->help_message : "");
         curr = curr->next;
     }
 }
@@ -435,12 +443,12 @@ bool GetRepeated(ArgumentParser& parser, const char* name, int index, void* outp
 
 void AddArgument(ArgumentParser& parser, const char* short_name, const char* long_name,
                  void* dest, const char* positional_name, int nargs,
-                 void* validator, const char* desc, ArgType type) {
+                 void* validator, const char* help_message, ArgType type) {
     Argument* a = CreateArgument();
     a->short_name = StrDup(short_name);
     a->long_name = StrDup(long_name);
     a->positional_name = StrDup(positional_name);
-    a->description = StrDup(desc);
+    a->help_message = StrDup(help_message);
     a->nargs = nargs;
     a->value_ptr = dest;
     a->validate_int = nullptr;
@@ -489,40 +497,7 @@ void AddArgument(ArgumentParser& parser,
                  dest, name, nargs,
                  (void*)validator, help_message, kInt);
                  
-        }
-void AddArgument(ArgumentParser& parser, 
-        float* dest,
-        const char* name, 
-        int nargs, 
-        bool (*validator)(const float&), 
-        const char* help_message) {
-            AddArgument(parser, nullptr, nullptr,
-                 dest, name, nargs,
-                 (void*)validator, help_message, kFloat);
-        }
-void AddArgument(ArgumentParser& parser, 
-        char* dest,
-        const char* name, 
-        int nargs, 
-        bool (*validator)(const char* const&),
-        const char* help_message) {
-            char* dest_ptr = dest;
-            AddArgument(parser, nullptr, nullptr,
-                 dest_ptr, name, nargs,
-                 (void*)validator, help_message, kString);
-        }
-void AddArgument(ArgumentParser& parser, 
-        void* dest,
-        const char* name, 
-        int nargs, 
-        bool (*validator)(const char* const&), 
-        const char* help_message) {
-            AddArgument(parser, nullptr, nullptr,
-                 static_cast<char*>(dest), name, nargs,
-                 (void*)validator, help_message, kString);
-        }
-
-
+}
 void AddArgument(ArgumentParser& parser, 
         const char* short_flag,
         const char* long_flag,
@@ -534,7 +509,18 @@ void AddArgument(ArgumentParser& parser,
             AddArgument(parser, short_flag, long_flag,
                  dest, name, nargs,
                  (void*)validator, help_message, kInt);
-        }
+}
+
+void AddArgument(ArgumentParser& parser, 
+        float* dest,
+        const char* name, 
+        int nargs, 
+        bool (*validator)(const float&), 
+        const char* help_message) {
+            AddArgument(parser, nullptr, nullptr,
+                 dest, name, nargs,
+                 (void*)validator, help_message, kFloat);
+}
 void AddArgument(ArgumentParser& parser, 
         const char* short_flag,
         const char* long_flag,
@@ -546,7 +532,19 @@ void AddArgument(ArgumentParser& parser,
             AddArgument(parser, short_flag, long_flag,
                  dest, name, nargs,
                  (void*)validator, help_message, kFloat);
-        }
+}
+
+void AddArgument(ArgumentParser& parser, 
+        char* dest,
+        const char* name, 
+        int nargs, 
+        bool (*validator)(const char* const&),
+        const char* help_message) {
+            char* dest_ptr = dest;
+            AddArgument(parser, nullptr, nullptr,
+                 dest_ptr, name, nargs,
+                 (void*)validator, help_message, kString);
+}
 void AddArgument(ArgumentParser& parser, 
         const char* short_flag,
         const char* long_flag,
@@ -558,7 +556,18 @@ void AddArgument(ArgumentParser& parser,
             AddArgument(parser, short_flag, long_flag,
                  dest, name, nargs,
                  (void*)validator, help_message, kString);
-        }
+}
+
+void AddArgument(ArgumentParser& parser, 
+        void* dest,
+        const char* name, 
+        int nargs, 
+        bool (*validator)(const char* const&), 
+        const char* help_message) {
+            AddArgument(parser, nullptr, nullptr,
+                 static_cast<char*>(dest), name, nargs,
+                 (void*)validator, help_message, kString);
+}
 void AddArgument(ArgumentParser& parser, 
         const char* short_flag,
         const char* long_flag,
@@ -570,5 +579,5 @@ void AddArgument(ArgumentParser& parser,
             AddArgument(parser, short_flag, long_flag,
                  static_cast<char*>(dest), name, nargs,
                  (void*)validator, help_message, kString);
-        }
+}
 }
