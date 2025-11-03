@@ -136,4 +136,4 @@ void PrintHelp(ArgumentParser& parser);
 int GetRepeatedCount(ArgumentParser& parser, const char* name);
 
 bool GetRepeated(ArgumentParser& parser, const char* name, int index, void* output);
-}
+} // namespace nargparse

@@ -62,10 +62,10 @@ Argument* FindPositionalArgument(ArgumentParser& parser) {
 }
 
 void DeleteArg(Argument* arg) {
-    if (arg->short_name) delete[] arg->short_name;
-    if (arg->long_name) delete[] arg->long_name;
-    if (arg->positional_name) delete[] arg->positional_name;
-    if (arg->help_message) delete[] arg->help_message;
+    delete[] arg->short_name;
+    delete[] arg->long_name;
+    delete[] arg->positional_name;
+    delete[] arg->help_message;
     if (arg->values) {
         if (arg->type == kString) {
         char** strings = static_cast<char**>(arg->values);
@@ -589,4 +589,4 @@ void AddArgument(ArgumentParser& parser,
                  static_cast<char*>(dest), name, nargs,
                  (void*)validator, help_message, kString);
 }
-}
+} // namespace nargparse
