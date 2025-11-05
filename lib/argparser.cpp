@@ -423,6 +423,10 @@ bool Parse(ArgumentParser& parser, int argc, const char** argv) {
     return true;
 }
 
+bool Parse(ArgumentParser& parser, int argc, char** argv) {
+    return Parse(parser, argc, const_cast<const char**>(argv));
+}
+
 void PrintHelp(ArgumentParser& parser) {
     printf("Usage: %s [options]\n", parser.program_name);
     Argument* curr = parser.head;

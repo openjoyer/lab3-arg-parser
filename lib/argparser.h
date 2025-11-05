@@ -130,6 +130,7 @@ void AddArgument(ArgumentParser& parser,
         const char* help_message = nullptr);
 
 bool Parse(ArgumentParser& parser, int argc, const char** argv);
+bool Parse(ArgumentParser& parser, int argc, char** argv);
 
 void PrintHelp(ArgumentParser& parser);
 

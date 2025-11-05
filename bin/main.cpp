@@ -11,7 +11,7 @@ bool IsEven(const int& value) {
     return value % 2 == 0;
 }
 
-int main(int argc, const char** argv) {
+int main(int argc, char** argv) {
     Options options;
     int value;
     std::vector<int> values;
