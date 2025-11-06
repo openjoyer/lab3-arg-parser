@@ -68,11 +68,11 @@ void DeleteArg(Argument* arg) {
     delete[] arg->help_message;
     if (arg->values) {
         if (arg->type == kString) {
-        char** strings = static_cast<char**>(arg->values);
-        for (size_t i = 0; i < arg->values_count; ++i) {
-            delete[] strings[i];
+            char** strings = static_cast<char**>(arg->values);
+            for (size_t i = 0; i < arg->values_count; ++i) {
+                delete[] strings[i];
+            }
         }
-    }
         delete[] static_cast<unsigned char*>(arg->values);
     }
     
@@ -208,208 +208,127 @@ bool IsValidInteger(const char* str) {
     }
     return true;
 }
-bool Parse(ArgumentParser& parser, int argc, const char** argv) {
-    for (int i = 1; i < argc; ++i) {
-        const char* token = argv[i];
-        Argument* current_arg = nullptr;
-
-        // --- Flag ---
-        current_arg = FindFlag(parser, token);
-        if(current_arg != nullptr) {
-            *static_cast<bool*>(current_arg->value_ptr) = true;
-            current_arg->was_set = true;
-            continue;
-        }
-
-        // --- Long arg ---
-        if (std::strncmp(token, "--", 2) == 0) {
-            const char* eq = std::strchr(token, '=');
-            char* buffer = new char[parser.max_len];
-            const char* token_value = nullptr;
-
-            if(eq != nullptr) {
-                std::memcpy(buffer, token, eq - token);
-                buffer[eq - token] = '\0';
-                token_value = eq + 1;
-            } else {
-                std::strcpy(buffer, token);
-            }
-
-            current_arg = FindArgument(parser, buffer);
-            delete [] buffer;
-            if(current_arg->nargs == kNargsRequired && current_arg->was_set == true) {
-                return false;
-            }
-            if(current_arg->is_flag) {
-                *static_cast<bool*>(current_arg->value_ptr) = true;
-                current_arg->was_set = true;
-                continue;
-            }
-            
-            const char* value = nullptr;
-            if(token_value != nullptr) {
-                value = token_value;
-            } else if(i + 1 < argc) {
-                value = argv[++i];
-            }
-
-            if(value == nullptr) {
-                if(current_arg->nargs == kNargsRequired || current_arg->nargs == kNargsOneOrMore) {
-                    return false;
-                }
-                continue;
-            }
-
-            if(current_arg->type == kInt) {
-                if(!IsValidInteger(value)) {
-                    return false;
-                }
-                int temp = atoi(value);
-                if(current_arg->validate_int && !current_arg->validate_int(temp)) {
-                    return false;
-                }
-                AppendValue(current_arg, &temp);
-                if(!current_arg->was_first_set) {
-                    *static_cast<int*>(current_arg->value_ptr) = temp;
-                    current_arg->was_first_set = true;
-                }
-            } else if(current_arg->type == kFloat) {
-                float temp = atof(value);
-                if(current_arg->validate_float && !current_arg->validate_float(temp)) {
-                    return false;
-                }
-                AppendValue(current_arg, &temp);
-                if(!current_arg->was_first_set) {
-                    *static_cast<float*>(current_arg->value_ptr) = temp;
-                    current_arg->was_first_set = true;
-                }
-
-            } else if(current_arg->type == kString) {
-                if(std::strlen(value) + 1 > parser.max_len) {
-                    return false;
-                }
-                if(current_arg->validate_str && !current_arg->validate_str(value)) {
-                    return false;
-                }
-                char* copy = StrDup(value);
-                AppendValue(current_arg, &copy);
-                if(!current_arg->was_first_set) {
-                    std::strcpy(static_cast<char*>(current_arg->value_ptr), value);
-                    current_arg->was_first_set = true;
-                }
-            }
-            current_arg->was_set = true;
-            continue;
-        }
-
-        // --- Short arg ---
-        if(std::strncmp(token, "-", 1) == 0) {
-            current_arg = FindArgument(parser, token);
-            if(!current_arg) {
-                return false;
-            }
-            if(current_arg->nargs == kNargsRequired && current_arg->was_set == true) {
-                return false;
-            }
-
-            if(current_arg->is_flag) {
-                *static_cast<bool*>(current_arg->value_ptr) = true;
-                current_arg->was_set = true;
-                continue;
-            }
-            if(i + 1 >= argc) {
-                return false;
-            }
-            const char* value = argv[++i];
-            if(current_arg->type == kInt) {
-                if(!IsValidInteger(value)) {
-                    return false;
-                }
-                int temp = atoi(value);
-                if(current_arg->validate_int && !current_arg->validate_int(temp)) {
-                    return false;
-                }
-                AppendValue(current_arg, &temp);
-                if(!current_arg->was_first_set) {
-                    *static_cast<int*>(current_arg->value_ptr) = temp;
-                    current_arg->was_first_set = true;
-                }
-            } else if(current_arg->type == kFloat) {
-                float temp = atof(value);
-                if(current_arg->validate_float && !current_arg->validate_float(temp)) {
-                    return false;
-                }
-                AppendValue(current_arg, &temp);
-                if(!current_arg->was_first_set) {
-                    *static_cast<float*>(current_arg->value_ptr) = temp;
-                    current_arg->was_first_set = true;
-                }
-
-            } else if(current_arg->type == kString) {
-                if(std::strlen(value) + 1 > parser.max_len) {
-                    return false;
-                }
-                if(current_arg->validate_str && !current_arg->validate_str(value)) {
-                    return false;
-                }
-                char* copy = StrDup(value);
-                AppendValue(current_arg, &copy);
-                if(!current_arg->was_first_set) {
-                    std::strcpy(static_cast<char*>(current_arg->value_ptr), value);
-                    current_arg->was_first_set = true;
-                }
-            }
-            current_arg->was_set = true;
-            continue;
-        } 
-
-        // --- Positional arg ---
-        current_arg = FindPositionalArgument(parser);
-        if(!current_arg) {
+bool ProcessArgumentValue(ArgumentParser& parser, Argument*& arg, const char* value) {
+    if(arg->type == kInt) {
+        if(!IsValidInteger(value)) {
             return false;
         }
-        if(current_arg->type == kInt) {
-            if(!IsValidInteger(token)) {
-                return false;
-            }
-            int temp = atoi(token);
-            if(current_arg->validate_int && !current_arg->validate_int(temp)) {
-                return false;
-            }
-            if(!current_arg->was_first_set) {
-                *static_cast<int*>(current_arg->value_ptr) = temp;
-                current_arg->was_first_set = true;
-            }
-            AppendValue(current_arg, &temp);
-        } else if(current_arg->type == kFloat) {
-            float temp = atof(token);
-            if(current_arg->validate_float && !current_arg->validate_float(temp)) {
-                return false;
-            }
-            if(!current_arg->was_first_set) {
-                *static_cast<float*>(current_arg->value_ptr) = temp;
-                current_arg->was_first_set = true;
-            }
-            AppendValue(current_arg, &temp);
-        } else if(current_arg->type == kString) {
-            if(std::strlen(token) + 1> parser.max_len) {
-                return false;
-            }
-            if(current_arg->validate_str && !current_arg->validate_str(token)) {
-                return false;
-            }
-            if(!current_arg->was_first_set) {
-                std::strcpy(static_cast<char*>(current_arg->value_ptr), token);
-                current_arg->was_first_set = true;
-            }
-            char* copy = StrDup(token);
-            AppendValue(current_arg, &copy);
+        int temp = atoi(value);
+        if(arg->validate_int && !arg->validate_int(temp)) {
+            return false;
         }
-        if (current_arg->nargs != kNargsZeroOrMore && current_arg->nargs != kNargsOneOrMore) {
-            current_arg->was_set = true;
+        AppendValue(arg, &temp);
+        if(!arg->was_first_set) {
+            *static_cast<int*>(arg->value_ptr) = temp;
+            arg->was_first_set = true;
+        }
+    } else if(arg->type == kFloat) {
+        float temp = atof(value);
+        if(arg->validate_float && !arg->validate_float(temp)) {
+            return false;
+        }
+        AppendValue(arg, &temp);
+        if(!arg->was_first_set) {
+            *static_cast<float*>(arg->value_ptr) = temp;
+            arg->was_first_set = true;
+        }
+
+    } else if(arg->type == kString) {
+        if(std::strlen(value) + 1 > parser.max_len) {
+            return false;
+        }
+        if(arg->validate_str && !arg->validate_str(value)) {
+            return false;
+        }
+        char* copy = StrDup(value);
+        AppendValue(arg, &copy);
+        if(!arg->was_first_set) {
+            std::strcpy(static_cast<char*>(arg->value_ptr), value);
+            arg->was_first_set = true;
         }
     }
+    arg->was_set = true;
+    return true;
+}
 
+bool ParseFlag(ArgumentParser& parser, const char* token, Argument*& arg) {
+    arg = FindFlag(parser, token);
+    if(arg != nullptr) {
+        *static_cast<bool*>(arg->value_ptr) = true;
+        arg->was_set = true;
+        return true;
+    }
+    return false;
+}
+bool ParseLongArg(ArgumentParser& parser, const char* token, Argument*& arg, int& i, const int argc, const char** argv) {
+    const char* eq = std::strchr(token, '=');
+    char* buffer = new char[parser.max_len];
+    const char* token_value = nullptr;
+
+    if(eq != nullptr) {
+        std::memcpy(buffer, token, eq - token);
+        buffer[eq - token] = '\0';
+        token_value = eq + 1;
+    } else {
+        std::strcpy(buffer, token);
+    }
+
+    arg = FindArgument(parser, buffer);
+    delete [] buffer;
+    if(arg->nargs == kNargsRequired && arg->was_set == true) {
+        return false;
+    }
+    if(arg->is_flag) {
+        *static_cast<bool*>(arg->value_ptr) = true;
+        arg->was_set = true;
+        return true;
+    }
+    
+    const char* value = nullptr;
+    if(token_value != nullptr) {
+        value = token_value;
+    } else if(i + 1 < argc) {
+        value = argv[++i];
+    }
+
+    if(value == nullptr) {
+        if(arg->nargs == kNargsRequired || arg->nargs == kNargsOneOrMore) {
+            return false;
+        }
+        return true;
+    }
+    return ProcessArgumentValue(parser, arg, value);
+}
+bool ParseShortArg(ArgumentParser& parser, const char* token, Argument*& arg, int& i, const int argc, const char** argv) {
+    arg = FindArgument(parser, token);
+    if(!arg) {
+        return false;
+    }
+    if(arg->nargs == kNargsRequired && arg->was_set == true) {
+        return false;
+    }
+
+    if(arg->is_flag) {
+        *static_cast<bool*>(arg->value_ptr) = true;
+        arg->was_set = true;
+        return true;
+    }
+    if(i + 1 >= argc) {
+        return false;
+    }
+    const char* value = argv[++i];
+
+    return ProcessArgumentValue(parser, arg, value);
+}
+bool ParsePositionalArg(ArgumentParser& parser, const char* token, Argument*& arg) {
+    arg = FindPositionalArgument(parser);
+    if(!arg) {
+        return false;
+    }
+    return ProcessArgumentValue(parser, arg, token);
+}
+
+bool CheckRequiredArguments(ArgumentParser& parser) {
     Argument* a = parser.head;
     while(a != nullptr) {
         if (a->nargs == kNargsRequired && !a->was_set) {
@@ -421,6 +340,33 @@ bool Parse(ArgumentParser& parser, int argc, const char** argv) {
         a = a->next;
     }
     return true;
+}
+bool Parse(ArgumentParser& parser, int argc, const char** argv) {
+    for (int i = 1; i < argc; ++i) {
+        const char* token = argv[i];
+        Argument* arg = nullptr;
+
+        if(ParseFlag(parser, token, arg)) {
+            continue;
+        }
+
+        bool is_parsed;
+        if (std::strncmp(token, "--", 2) == 0) {
+            is_parsed = ParseLongArg(parser, token, arg, i, argc, argv);
+        } else if (std::strncmp(token, "-", 1) == 0) {
+            is_parsed = ParseShortArg(parser, token, arg, i, argc, argv);
+        } else {
+            is_parsed = ParsePositionalArg(parser, token, arg);
+        }
+
+        if(!is_parsed) {
+            return false;
+        }
+        if (arg->nargs != kNargsZeroOrMore && arg->nargs != kNargsOneOrMore) {
+            arg->was_set = true;
+        }
+    }
+    return CheckRequiredArguments(parser);
 }
 
 bool Parse(ArgumentParser& parser, int argc, char** argv) {

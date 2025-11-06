@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 #include <lib/argparser.h>
 #include <cstring>
-
+#include <cctype>
 
 static const size_t kMaxArgLen = 128;
 
