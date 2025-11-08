@@ -20,6 +20,29 @@ bool Equals(const char* a, const char* b) {
     return std::strcmp(a, b) == 0;
 }
 
+void AddArgument(ArgumentParser& parser, 
+        float* dest,
+        const char* name, 
+        int nargs, 
+        bool (*validator)(const float&), 
+        const char* help_message) {
+            AddArgument(parser, nullptr, nullptr,
+                 dest, name, nargs,
+                 (void*)validator, help_message, kFloat);
+}
+void AddArgument(ArgumentParser& parser, 
+        const char* short_flag,
+        const char* long_flag,
+        float* dest,
+        const char* name,
+        int nargs,
+        bool (*validator)(const float&), 
+        const char* help_message) {
+            AddArgument(parser, short_flag, long_flag,
+                 dest, name, nargs,
+                 (void*)validator, help_message, kFloat);
+}
+
 bool NameEqualsToken(const char* token, const char* name) {
     if(!token || !name) return false;
     size_t len = std::strlen(name);
@@ -240,6 +263,30 @@ bool ProcessArgumentValue(ArgumentParser& parser, Argument* arg, const char* val
     return true;
 }
 
+void AddArgument(ArgumentParser& parser, 
+        char* dest,
+        const char* name, 
+        int nargs, 
+        bool (*validator)(const char* const&),
+        const char* help_message) {
+            char* dest_ptr = dest;
+            AddArgument(parser, nullptr, nullptr,
+                 dest_ptr, name, nargs,
+                 (void*)validator, help_message, kString);
+}
+void AddArgument(ArgumentParser& parser, 
+        const char* short_flag,
+        const char* long_flag,
+        char* dest,
+        const char* name,
+        int nargs,
+        bool (*validator)(const char* const&), 
+        const char* help_message) {
+            AddArgument(parser, short_flag, long_flag,
+                 dest, name, nargs,
+                 (void*)validator, help_message, kString);
+}
+
 bool ParseNamedArgument(ArgumentParser& parser, const char* token, int& i, int argc, const char** argv) {
     Argument* arg = FindArgumentByToken(parser, token);
     if(!arg) {
@@ -394,52 +441,6 @@ void AddArgument(ArgumentParser& parser,
                  (void*)validator, help_message, kInt);
 }
 
-void AddArgument(ArgumentParser& parser, 
-        float* dest,
-        const char* name, 
-        int nargs, 
-        bool (*validator)(const float&), 
-        const char* help_message) {
-            AddArgument(parser, nullptr, nullptr,
-                 dest, name, nargs,
-                 (void*)validator, help_message, kFloat);
-}
-void AddArgument(ArgumentParser& parser, 
-        const char* short_flag,
-        const char* long_flag,
-        float* dest,
-        const char* name,
-        int nargs,
-        bool (*validator)(const float&), 
-        const char* help_message) {
-            AddArgument(parser, short_flag, long_flag,
-                 dest, name, nargs,
-                 (void*)validator, help_message, kFloat);
-}
-
-void AddArgument(ArgumentParser& parser, 
-        char* dest,
-        const char* name, 
-        int nargs, 
-        bool (*validator)(const char* const&),
-        const char* help_message) {
-            char* dest_ptr = dest;
-            AddArgument(parser, nullptr, nullptr,
-                 dest_ptr, name, nargs,
-                 (void*)validator, help_message, kString);
-}
-void AddArgument(ArgumentParser& parser, 
-        const char* short_flag,
-        const char* long_flag,
-        char* dest,
-        const char* name,
-        int nargs,
-        bool (*validator)(const char* const&), 
-        const char* help_message) {
-            AddArgument(parser, short_flag, long_flag,
-                 dest, name, nargs,
-                 (void*)validator, help_message, kString);
-}
 
 void AddArgument(ArgumentParser& parser, 
         void* dest,
