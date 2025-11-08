@@ -30,25 +30,20 @@ struct Argument {
     int nargs;
 
     bool is_flag;
-    bool was_set;
-    bool default_value;
 
     bool (*validate_int)(const int&);
     bool (*validate_float)(const float&);
     bool (*validate_str)(const char* const&);
 
-    void* values;
-    int values_count;
-    int element_size;
-    int values_capacity;
-    bool was_first_set;
+    char** values;    
+    size_t values_count;
+    size_t values_capacity;
 };
 
 struct ArgumentParser {
     char* program_name;
     Argument* head;
     Argument* tail;
-    int arg_count;
     size_t max_len;
 };
 
